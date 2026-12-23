@@ -35,6 +35,9 @@ cp mcp/config.example.json mcp/config.json
 | Browser | `browser.headless`, `browser.channel` (`chrome` to use installed Chrome), `browser.no_sandbox` | `MAUSVIA_BROWSER_CHANNEL`, `MAUSVIA_BROWSER_NO_SANDBOX=1` |
 | Per-bot shell | `computer.shell: true` (or top-level `shell`) | `MAUSVIA_SHELL=1` |
 | Shell network | `computer.network: true` | |
+| Local-only tools | `MAUSVIA_LOCAL=0` hides bot, file, shell and desktop tools (use it on a hosted deployment) | |
+| Google OAuth client | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | same names |
+| Public URL for OAuth | `MAUSVIA_PUBLIC_URL` | same name |
 | Local VM desktop | `computer.desktop.enabled: true` (memory, cpus, max_instances, idle_minutes, max_lifetime_minutes) | `MAUSVIA_DESKTOP=1`, `MAUSVIA_CONTAINER_RUNTIME`, `MAUSVIA_DESKTOP_IMAGE` |
 
 Check what is ready:
@@ -45,18 +48,20 @@ node mcp/auth.js check
 
 ### Google (Gmail and Drive)
 
-You need your own OAuth client; it is free and takes a few minutes.
+Two ways, and the phone way needs no computer:
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Gmail API** and **Google Drive API**.
-2. OAuth consent screen: External, and add your own address as a test user.
-3. Credentials, Create credentials, **OAuth client ID**, type **Desktop app**.
-4. Run the login helper and follow the link it prints:
+**From the app (no computer).** Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the server once, then in the app open Settings > MCP server > Google and tap it. The app opens the server's own `/oauth/google/start` page in your browser, you approve with the Google account, the browser says "Google connected", and the app picks up the refresh token and keeps it in the Android Keystore. From then on the app sends that token to the server on each request (`x-mausvia-google`), so the server stores nothing.
 
-```sh
-GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... node mcp/auth.js google
-```
+**From a computer.** `node mcp/auth.js google` still works and prints a refresh token to paste into `connectors.google` for a server you run yourself.
 
-It asks for `gmail.readonly`, `gmail.send` and `drive.readonly`, then prints a `refresh_token` block to paste into `connectors.google`.
+Either way you need one OAuth client of your own, made once in [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Create a project, enable the **Gmail API** and **Google Drive API**.
+2. OAuth consent screen: External, add your own address as a test user.
+3. Credentials, Create credentials, **OAuth client ID**, type **Web application**, and add the redirect URI `https://<your-server>/oauth/google/callback` (for the deployed one: `https://mausvia-mcp.onrender.com/oauth/google/callback`).
+4. Put the client id and secret in the server's environment as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+The server asks for `gmail.readonly`, `gmail.send` and `drive.readonly`.
 
 ### Notion
 
@@ -225,14 +230,27 @@ If you want a desktop that is always up and not on your machine, that is the one
 | [GitHub Codespaces](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) | 120 core-hours and 15 GB a month on a free personal account | A 2-core codespace is 60 hours a month total; dev environments, not a desktop API |
 | [E2B](https://e2b.dev/pricing) | $100 one-time credit, sessions up to 1 hour, 10 concurrent sandboxes, up to 8 vCPU / 8 GiB each | Closest fit for a sandbox per bot. $0.0504 per vCPU-hour plus $0.0162 per GiB-hour, so a 2 vCPU / 2 GiB bot is about $0.13 an hour; ten bots an hour a day is about $40 a month once the credit is gone |
 
-## 6. Safety
+## 6. Hosted build versus local build
+
+The same server serves two jobs, and they should not be the same deployment:
+
+| | Hosted (Render, a VPS) | Local (a computer you own) |
+|---|---|---|
+| Models, Gmail, Drive, Notion, GitHub, Slack | yes | yes |
+| `bot_create`, `bot_list_files`, `bot_read_file`, `bot_write_file`, `bot_shell` | no: `MAUSVIA_LOCAL=0` removes them | yes, behind their own switches |
+| Per-bot browsers and container desktops | no | yes |
+| Where the token lives | the app (Keystore) or the client | the client |
+
+With `MAUSVIA_LOCAL=0` the hosted list is exactly the model tools plus the connectors: 18 tools. Nothing on the server can read or write files on the host, because there is no file tool to call.
+
+## 7. Safety
 
 - `config.json` holds keys and tokens. It is gitignored; never commit it.
 - The HTTP mode refuses to listen on a non-loopback address unless a bearer token is set.
 - Reads are capped: Gmail and Drive 25 items, transcripts 20 000 characters, code and docs 40 000 characters.
 - Write tools are off unless you turn them on, and each one says in its description that it acts as you.
 
-## 7. Test
+## 8. Test
 
 ```sh
 node mcp/test/smoke.mjs
@@ -256,7 +274,7 @@ node mcp/test/browser.mjs
 
 That one needs Playwright and a browser, and checks 15 behaviours of the per-bot browser and computer: that two bots cannot see each other's cookie or localStorage, click by text, a screenshot coming back as an image, file writes staying inside the bot folder, a path escape being refused, and the shell running inside the bot folder.
 
-## 8. Limits
+## 9. Limits
 
 - One server per person: the tokens in the config are yours, so do not host it for other people.
 - No OAuth flow inside the MCP server itself; Google uses a refresh token, the others use static tokens. Claude's connector screen will ask for an API key, not a full sign-in.

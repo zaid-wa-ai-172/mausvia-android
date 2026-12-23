@@ -119,6 +119,8 @@ MIT. See [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).
 
 MCP connector inside the app: Settings > MCP server takes a server URL and a bearer token, shows connected or the exact error, lists the server's tools and what is ready on it (which model providers have keys, which connectors are set up). In a chat the bot calls those tools like its own plugins. Writes stay behind a toggle. The token is stored with an AES key in the Android Keystore; only ciphertext reaches SharedPreferences.
 
+Google is connected from the phone too: tap Google in the MCP page, approve in the browser, and the refresh token comes back into the Keystore. No computer and no command line anywhere in that path.
+
 Tested outside a phone: `node test/mcp-client.mjs` runs the app's own MCP client against a live server and checks the handshake, the tool list, a tool call round trip, the write filter and the status parsing.
 
 ## Desktop (Windows, Mac, Linux)

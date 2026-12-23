@@ -5,6 +5,8 @@ const http = require('node:http');
 const readline = require('node:readline');
 const cfgmod = require('./lib/config');
 const { handle, buildTools, NAME, VERSION } = require('./lib/mcp');
+const oauth = require('./lib/oauth');
+const requestContext = require('./lib/request-context');
 
 const argv = process.argv.slice(2);
 function flag(name) {
@@ -80,6 +82,14 @@ function startHttp() {
       res.end(JSON.stringify({ ok: true, name: NAME, version: VERSION, tools: buildTools().length }));
       return;
     }
+    if (url.pathname.startsWith('/oauth/')) {
+      const handled = await oauth.handle(req, res, url).catch((err) => {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: String(err && err.message ? err.message : err) }));
+        return true;
+      });
+      if (handled) return;
+    }
     if (url.pathname !== '/mcp' && url.pathname !== '/') {
       res.writeHead(404, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: 'not found. The MCP endpoint is /mcp' }));
@@ -122,9 +132,10 @@ function startHttp() {
       res.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }));
       return;
     }
+    const ctx = { googleRefreshToken: String(req.headers['x-mausvia-google'] || '').trim() };
     let out;
     try {
-      out = Array.isArray(message) ? (await Promise.all(message.map(handle))).filter(Boolean) : await handle(message);
+      out = await requestContext.run(ctx, () => (Array.isArray(message) ? Promise.all(message.map(handle)).then((r) => r.filter(Boolean)) : handle(message)));
     } catch (err) {
       out = { jsonrpc: '2.0', id: (message && message.id) || null, error: { code: -32603, message: String(err && err.message ? err.message : err) } };
     }

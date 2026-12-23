@@ -2,6 +2,7 @@
 
 const { request, form } = require('./http');
 const cfgmod = require('./config');
+const ctx = require('./request-context');
 
 const TOKEN_URL = process.env.MAUSVIA_GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
 let cached = null;
@@ -25,7 +26,26 @@ function missing(cfg) {
 
 async function accessToken() {
   const cfg = cfgmod.load();
-  const c = credentials(cfg);
+  const fromRequest = String(ctx.get().googleRefreshToken || '').trim();
+  const base = credentials(cfg);
+  const c = fromRequest
+    ? { clientId: base.clientId, clientSecret: base.clientSecret, refreshToken: fromRequest }
+    : base;
+  if (fromRequest && (!c.clientId || !c.clientSecret)) {
+    throw new Error('the server has no GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET, so it cannot refresh the Google token sent by the app');
+  }
+  if (fromRequest) {
+    const key = 'req:' + c.refreshToken;
+    if (cached && cached.key === key && cached.expiresAt > Date.now() + 60000) return cached.token;
+    const res = await request(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: form({ client_id: c.clientId, client_secret: c.clientSecret, refresh_token: c.refreshToken, grant_type: 'refresh_token' }),
+    });
+    if (!res.access_token) throw new Error('Google did not refresh the token from the app; connect Google again in the app');
+    cached = { key, token: res.access_token, expiresAt: Date.now() + (Number(res.expires_in) || 3500) * 1000 };
+    return cached.token;
+  }
   const gaps = missing(cfg);
   if (gaps.length) {
     throw new Error(`Google is not set up yet (missing ${gaps.join(', ')}). Run: node mcp/auth.js google`);

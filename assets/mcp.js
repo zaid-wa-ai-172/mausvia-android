@@ -32,6 +32,19 @@
   }
   function tokenPresent() { return !!tokenGet(); }
 
+  /* ---------- Google, connected from the phone ---------- */
+  function googleToken() {
+    try { if (window.Native && Native.secretGet) return Native.secretGet("google_refresh") || ""; } catch (e) {}
+    try { return localStorage.getItem("maus.mcp.google") || ""; } catch (e) { return ""; }
+  }
+  function googleTokenSet(v) {
+    v = String(v || "").trim();
+    let keystore = false;
+    try { if (window.Native && Native.secretSet) { Native.secretSet("google_refresh", v); keystore = true; } } catch (e) {}
+    try { if (keystore) localStorage.removeItem("maus.mcp.google"); else localStorage.setItem("maus.mcp.google", v); } catch (e) {}
+  }
+  function baseUrl() { return normUrl(M.url).replace(/\/mcp$/i, ""); }
+
   /* ---------- transport ---------- */
   function normUrl(u) {
     let s = String(u || "").trim();
@@ -83,6 +96,8 @@
     const headers = { "content-type": "application/json", accept: "application/json" };
     const t = tokenGet();
     if (t) headers.authorization = "Bearer " + t;
+    const g = googleToken();
+    if (g) headers["x-mausvia-google"] = g;
     const body = JSON.stringify({ jsonrpc: "2.0", id: ++nextId, method, params: params || {} });
     const res = await httpJson(url, "POST", headers, body, ms);
     const msg = Array.isArray(res) ? res[0] : res;
@@ -236,13 +251,56 @@
         : (M.error ? "Not connected: " + esc(M.error) : "Not connected yet");
       pb.appendChild(state);
 
+      const hasGoogle = !!googleToken();
+      const gRow = row({
+        i: "key",
+        t: "Google (Gmail + Drive)",
+        s: hasGoogle ? "Connected on this phone \u00b7 the token stays here" : "Not connected \u00b7 tap to approve in your browser",
+        r: hasGoogle ? '<span class="badge">ready</span>' : '<span class="badge">todo</span>',
+        on: async () => {
+          if (hasGoogle) {
+            if (!confirm("Disconnect Google from this phone?")) return;
+            googleTokenSet("");
+            el.refresh();
+            toast("Google disconnected");
+            return;
+          }
+          if (!M.url || !tokenPresent()) { toast("Connect the server first", true); return; }
+          const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+          const base = baseUrl();
+          state.textContent = "Approve Google in the browser, then come back\u2026";
+          window.location.href = base + "/oauth/google/start?state=" + state;
+          let tries = 0;
+          const poll = async () => {
+            tries += 1;
+            try {
+              const r = await httpJson(base + "/oauth/google/result?state=" + state, "GET", {}, "", 20000);
+              if (r && r.refresh_token) {
+                googleTokenSet(r.refresh_token);
+                toast("Google connected");
+                buzz(12);
+                el.refresh();
+                return;
+              }
+            } catch (e) {}
+            if (tries < 60) setTimeout(poll, 2500);
+          };
+          setTimeout(poll, 3000);
+        }
+      });
+      pb.appendChild(grp("Google", [gRow]));
+
       pb.appendChild(grp("", [
         togRow({ i: "puzzle", t: "Use MCP tools in chats", s: M.enabled ? "The bot can call the server's tools" : "Off: chats use only the app's own plugins" }, M, "enabled", () => { save(true); el.refresh(); }),
         togRow({ i: "key", t: "Allow write tools", s: M.writes ? "Send mail, post, create issues" : "Read-only: send and create stay hidden" }, M, "writes", () => { save(true); el.refresh(); })
       ]));
 
       if (M.connected) {
-        const conn = info.connectors.map((c) => row({ t: c.name, s: c.detail, r: c.ready ? '<span class="badge">ready</span>' : '<span class="badge">todo</span>' }));
+        const conn = info.connectors.map((c) => {
+          const gmailish = /gmail|drive/i.test(c.name);
+          const ready = c.ready || (gmailish && !!googleToken());
+          return row({ t: c.name, s: gmailish && !c.ready && googleToken() ? "connected from this phone" : c.detail, r: ready ? '<span class="badge">ready</span>' : '<span class="badge">todo</span>' });
+        });
         if (conn.length) pb.appendChild(grp("Connectors on the server", conn));
         const prov = row({
           t: "Model providers",

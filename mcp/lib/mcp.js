@@ -110,12 +110,24 @@ function modelTools() {
   ];
 }
 
+function allWithModelsAndConnectors(groups, cfg) {
+  const out = groups.flat();
+  const seen = new Set();
+  for (const tool of out) {
+    if (seen.has(tool.name)) throw new Error(`duplicate tool name ${tool.name}`);
+    seen.add(tool.name);
+  }
+  return out;
+}
+
 function buildTools() {
   const cfg = cfgmod.load();
   const groups = [modelTools(), googleTools.read, notionTools.read, githubTools.read, slackTools.read];
   if (cfgmod.writesAllowed(cfg)) {
     groups.push(googleTools.write, notionTools.write, githubTools.write, slackTools.write);
   }
+  const localTools = String(process.env.MAUSVIA_LOCAL || '1') !== '0';
+  if (!localTools) return allWithModelsAndConnectors(groups, cfg);
   const browserReady = browser.available();
   const alwaysOn = new Set(['bot_list', 'bot_create', 'browser_status']);
   groups.push(browserTools.TOOLS.filter((t) => browserReady || alwaysOn.has(t.name)));
