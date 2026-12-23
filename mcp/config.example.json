@@ -1,0 +1,27 @@
+{
+  "writes": false,
+  "defaults": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b"
+  },
+  "providers": {
+    "openai": { "key": "" },
+    "anthropic": { "key": "" },
+    "groq": { "key": "" },
+    "gemini": { "key": "" },
+    "openrouter": { "key": "" }
+  },
+  "connectors": {
+    "google": {
+      "client_id": "",
+      "client_secret": "",
+      "refresh_token": ""
+    },
+    "notion": { "token": "", "version": "2025-09-03" },
+    "github": { "token": "" },
+    "slack": { "token": "" }
+  },
+  "http": {
+    "token": ""
+  }
+}

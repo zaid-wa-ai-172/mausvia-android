@@ -1,6 +1,6 @@
-# Grok Bot Mobile
+# Mausvia Android
 
-Grok Bot Mobile is an open-source Grok-style AI chat bot for Android. Called Maus Bot, it brings chat, voice input, custom agents, and file support to a lightweight Android app using your own Groq or Google Gemini API key. Looking for a grok bot mobile app, a grok bot for Android, or an open-source Grok bot APK? Download the AI chat bot APK from Releases. The design is inspired by Grok; this project is not affiliated with xAI.
+Mausvia Android (repo name `mausvia-android`, app name Maus Bot) is an open-source Grok-style AI chat bot for Android. Called Maus Bot, it brings chat, voice input, custom agents, and file support to a lightweight Android app using your own Groq or Google Gemini API key. Looking for a grok bot mobile app, a grok bot for Android, or an open-source Grok bot APK? Download the AI chat bot APK from Releases. The design is inspired by Grok; this project is not affiliated with xAI.
 
 
 It is a native WebView shell (about 550 KB APK) around a single-file web app. It is **not** the OpenMausBot engine; the look is inspired by [OpenMausBot](https://github.com/milind-soni/OpenMausBot).
@@ -60,8 +60,23 @@ The web app lives in `assets/index.html`. You can open it in desktop Chrome to w
 
 - `assets/index.html` the whole UI and logic
 - `assets/lib/` pdf.js for PDF text extraction
+- `mcp/` the MCP server (see [mcp/README.md](mcp/README.md))
 - `src/com/zenny/maus/` `MainActivity` (WebView bridge: streaming HTTP, file chooser, speech, gallery and downloads), `Proactive`, `AlarmReceiver`, `BootReceiver`
 - `res/` icons and styles, `AndroidManifest.xml`
+
+## MCP server
+
+`mcp/` is a standalone MCP server for this app. It gives Claude, ChatGPT, Cursor or any MCP client two things: every chat provider the app supports (27 providers, your own keys, so a Claude client can call GPT models and the reverse), and connectors for Gmail, Google Drive, Notion, GitHub and Slack. Plain Node.js, no dependencies, stdio or HTTP.
+
+```sh
+cp mcp/config.example.json mcp/config.json   # add your keys
+node mcp/auth.js check                       # what is ready
+node mcp/server.js                           # stdio, for Claude Desktop
+node mcp/server.js --http --port 8765        # HTTP, for Claude connectors and ChatGPT
+node mcp/test/smoke.mjs                      # 24 checks against local mocks
+```
+
+Setup for each client, the OAuth steps you have to do yourself and the tool list: [mcp/README.md](mcp/README.md).
 
 ## Limits
 
