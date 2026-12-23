@@ -266,15 +266,15 @@
             return;
           }
           if (!M.url || !tokenPresent()) { toast("Connect the server first", true); return; }
-          const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+          const oauthState = Math.random().toString(36).slice(2) + Date.now().toString(36);
           const base = baseUrl();
           state.textContent = "Approve Google in the browser, then come back\u2026";
-          window.location.href = base + "/oauth/google/start?state=" + state;
+          window.location.href = base + "/oauth/google/start?state=" + oauthState;
           let tries = 0;
           const poll = async () => {
             tries += 1;
             try {
-              const r = await httpJson(base + "/oauth/google/result?state=" + state, "GET", {}, "", 20000);
+              const r = await httpJson(base + "/oauth/google/result?state=" + oauthState, "GET", {}, "", 20000);
               if (r && r.refresh_token) {
                 googleTokenSet(r.refresh_token);
                 toast("Google connected");
@@ -315,22 +315,22 @@
         pb.appendChild(note("Paste the URL and token, then Connect. Nothing is sent anywhere else; the token goes straight to the server as an Authorization header."));
       }
 
-      $("#mcp_url").oninput = (e) => { M.url = e.target.value.trim(); save(); };
-      $("#mcp_tok").oninput = (e) => { tokenSet(e.target.value); };
-      $("#mcp_go").onclick = async () => {
-        M.url = normUrl($("#mcp_url").value);
-        $("#mcp_url").value = M.url;
-        const typed = $("#mcp_tok").value.trim();
+      el.querySelector("#mcp_url").oninput = (e) => { M.url = e.target.value.trim(); save(); };
+      el.querySelector("#mcp_tok").oninput = (e) => { tokenSet(e.target.value); };
+      el.querySelector("#mcp_go").onclick = async () => {
+        M.url = normUrl(el.querySelector("#mcp_url").value);
+        el.querySelector("#mcp_url").value = M.url;
+        const typed = el.querySelector("#mcp_tok").value.trim();
         if (typed) tokenSet(typed);
         save(true);
-        $("#mcp_go").disabled = true;
+        el.querySelector("#mcp_go").disabled = true;
         state.textContent = "Connecting\u2026";
         const ok = await connect(false);
-        $("#mcp_go").disabled = false;
+        el.querySelector("#mcp_go").disabled = false;
         el.refresh();
         if (ok) { const sp = stack[stack.length - 2]; sp && sp.refresh && sp.refresh(); }
       };
-      const off = $("#mcp_off");
+      const off = el.querySelector("#mcp_off");
       if (off) off.onclick = () => { disconnect(); el.refresh(); toast("Disconnected") };
     });
   }

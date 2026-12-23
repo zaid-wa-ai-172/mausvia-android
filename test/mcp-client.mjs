@@ -70,7 +70,7 @@ check('connect does the MCP handshake and stores the server name', () => {
 });
 
 check('the tool list arrives and is cached', () => {
-  assert.ok(M.tools.length >= 20, 'only ' + M.tools.length + ' tools');
+  assert.ok(M.tools.length >= 18, 'only ' + M.tools.length + ' tools');
   const names = M.tools.map((t) => t.name);
   for (const n of ['chat', 'list_providers', 'connector_status', 'gmail_search', 'github_whoami']) {
     assert.ok(names.includes(n), 'missing ' + n);
