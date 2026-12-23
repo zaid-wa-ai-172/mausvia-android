@@ -66,7 +66,7 @@ The web app lives in `assets/index.html`. You can open it in desktop Chrome to w
 
 ## MCP server
 
-`mcp/` is a standalone MCP server for this app. It gives Claude, ChatGPT, Cursor or any MCP client two things: every chat provider the app supports (27 providers, your own keys, so a Claude client can call GPT models and the reverse), and connectors for Gmail, Google Drive, Notion, GitHub and Slack. Plain Node.js, no dependencies, stdio or HTTP.
+`mcp/` is a standalone MCP server for this app. It gives Claude, ChatGPT, Cursor or any MCP client three things: every chat provider the app supports (27 providers, your own keys, so a Claude client can call GPT models and the reverse); connectors for Gmail, Google Drive, Notion, GitHub and Slack; and a per-bot browser, where every bot has its own profile, cookies and scratch folder so one bot's logins never reach another. Plain Node.js, stdio or HTTP; Playwright is the only optional install, for the browser tools.
 
 ```sh
 cp mcp/config.example.json mcp/config.json   # add your keys

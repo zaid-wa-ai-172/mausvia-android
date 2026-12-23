@@ -1,6 +1,6 @@
 {
   "name": "mausvia-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "MCP server for Mausvia Android: the app's model providers plus Gmail, Drive, Notion, GitHub and Slack connectors.",
   "bin": { "mausvia-mcp": "server.js" },
@@ -10,6 +10,6 @@
     "start": "node server.js",
     "http": "node server.js --http",
     "check": "node auth.js check",
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs && node test/browser.mjs"
   }
 }

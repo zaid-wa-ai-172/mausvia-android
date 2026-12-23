@@ -158,7 +158,8 @@ const writeConfig = path.join(tmpDir, 'write.json');
 fs.writeFileSync(readConfig, JSON.stringify(makeConfig(port, false)));
 fs.writeFileSync(writeConfig, JSON.stringify(makeConfig(port, true)));
 
-const baseEnv = { MAUSVIA_CONFIG: readConfig, MAUSVIA_GEMINI_BASE: `http://127.0.0.1:${port}/gemini/v1beta`, MAUSVIA_GOOGLE_TOKEN_URL: `http://127.0.0.1:${port}/token` };
+const stateDir = path.join(tmpDir, 'state');
+const baseEnv = { MAUSVIA_STATE_DIR: stateDir, MAUSVIA_CONFIG: readConfig, MAUSVIA_GEMINI_BASE: `http://127.0.0.1:${port}/gemini/v1beta`, MAUSVIA_GOOGLE_TOKEN_URL: `http://127.0.0.1:${port}/token` };
 
 const session = stdioSession(baseEnv);
 
@@ -254,6 +255,46 @@ const missingKey = await callTool('chat', { provider: 'xai', model: 'grok-4', pr
 check('a provider without a key says what to set', () => {
   assert.equal(missingKey.isError, true);
   assert.match(missingKey.content[0].text, /XAI_API_KEY/);
+});
+
+const botCreated = await callTool('bot_create', { id: 'smoke-bot', name: 'Smoke Bot' });
+check('bot_create registers a bot', () => assert.match(botCreated.content[0].text, /Created bot smoke-bot/));
+
+const botList = await callTool('bot_list', {});
+check('bot_list shows the bot and its own storage', () => {
+  const text = botList.content[0].text;
+  assert.match(text, /smoke-bot \| Smoke Bot \| browser closed/);
+});
+
+const wrote = await callTool('bot_write_file', { bot: 'smoke-bot', path: 'a/b.txt', content: 'hello' });
+check('bot_write_file writes inside the bot folder', () => assert.match(wrote.content[0].text, /Wrote 5 bytes/));
+
+const readBack = await callTool('bot_read_file', { bot: 'smoke-bot', path: 'a/b.txt' });
+check('bot_read_file reads it back', () => assert.equal(readBack.content[0].text, 'hello'));
+
+const shellOff = await callTool('bot_shell', { bot: 'smoke-bot', command: 'echo hi' });
+check('bot_shell is not offered while the shell is off', () => {
+  assert.equal(shellOff.isError, true);
+  assert.match(shellOff.content[0].text, /unknown tool "bot_shell"/);
+});
+
+const computer = await callTool('computer_status', {});
+check('computer_status says whether the shell and a sandbox exist', () => {
+  const text = computer.content[0].text;
+  assert.match(text, /shell: disabled/);
+  assert.match(text, /sandbox:/);
+});
+
+const browserState = await callTool('browser_status', {});
+check('browser_status says plainly when Playwright is missing', () => {
+  const text = browserState.content[0].text;
+  assert.match(text, /playwright: (installed|NOT installed)/);
+});
+
+const unknownBot = await callTool('bot_read_file', { bot: 'nope', path: 'x' });
+check('an unknown bot is a readable error', () => {
+  assert.equal(unknownBot.isError, true);
+  assert.match(unknownBot.content[0].text, /unknown bot/);
 });
 
 session.close();

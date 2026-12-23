@@ -68,6 +68,12 @@ function defaults(cfg) {
   return section(cfg, 'defaults');
 }
 
+function shellAllowed(cfg) {
+  if (process.env.MAUSVIA_SHELL === '1') return true;
+  const computer = section(cfg, 'computer');
+  return cfg.shell === true || computer.shell === true;
+}
+
 function writesAllowed(cfg) {
   if (process.env.MAUSVIA_WRITES === '1') return true;
   return cfg.writes === true;
@@ -84,4 +90,5 @@ module.exports = {
   connectorBase,
   defaults,
   writesAllowed,
+  shellAllowed,
 };

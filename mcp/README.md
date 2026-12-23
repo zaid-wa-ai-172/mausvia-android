@@ -31,6 +31,10 @@ cp mcp/config.example.json mcp/config.json
 | Slack | `connectors.slack.token` | `SLACK_BOT_TOKEN` |
 | HTTP bearer token | `http.token` | `MAUSVIA_MCP_TOKEN` |
 | Write tools | `writes: true` | `MAUSVIA_WRITES=1` |
+| Bots | `bots: [{ "id": "maus", "name": "Maus" }]` | |
+| Browser | `browser.headless`, `browser.channel` (`chrome` to use installed Chrome), `browser.no_sandbox` | `MAUSVIA_BROWSER_CHANNEL`, `MAUSVIA_BROWSER_NO_SANDBOX=1` |
+| Per-bot shell | `computer.shell: true` (or top-level `shell`) | `MAUSVIA_SHELL=1` |
+| Shell network | `computer.network: true` | |
 
 Check what is ready:
 
@@ -120,30 +124,73 @@ Custom MCP servers in ChatGPT need a **Business, Enterprise or Edu** workspace, 
 | Notion | `notion_search`, `notion_read_page` (+ `notion_create_page`, `notion_append`) |
 | GitHub | `github_whoami`, `github_list_repos`, `github_get_repo`, `github_list_issues`, `github_read_file`, `github_search_code` (+ `github_create_issue`) |
 | Slack | `slack_list_channels`, `slack_read_history` (+ `slack_post_message`) |
+| Bots | `bot_list`, `bot_create`, `browser_open`, `browser_read`, `browser_click`, `browser_type`, `browser_press`, `browser_screenshot`, `browser_close`, `browser_status` |
+| Per-bot computer | `computer_status`, `bot_list_files`, `bot_read_file`, `bot_write_file` (+ `bot_shell`) |
 
 Tools in brackets only exist when `writes` is on. With writes off the server is read-only: it cannot send mail, post, create issues or edit Notion.
 
 `chat` takes `provider`, `model`, `prompt` or `messages`, and optional `system`, `temperature`, `max_tokens`, `effort`. Provider ids come from `list_providers` and match the app's API page: `openai`, `anthropic`, `gemini`, `groq`, `openrouter`, `xai`, `deepseek`, `mistral`, `cerebras`, `together`, `fireworks`, `deepinfra`, `nvidia`, `cohere`, `sambanova`, `huggingface`, `vercel`, `moonshot`, `zai`, `minimax`, `qwen`, `baseten`, `novita`, `siliconflow`, `ai21`, `cloudflare`, `ollama`.
 
-## 4. Safety
+## 4. Bots with their own browser and computer
+
+Every bot gets two private things, and nothing is shared between bots:
+
+- its own browser profile, so cookies, localStorage and logins stay inside that bot: `mcp/state/bots/<id>/browser-profile`
+- its own scratch folder: `mcp/state/bots/<id>/files`
+
+```sh
+cd mcp && npm i playwright && npx playwright install chromium
+```
+
+That install is the only optional dependency; without it the browser tools are not listed and `browser_status` says so. If Chrome is already installed, set `"browser": { "channel": "chrome" }` and skip the Chromium download.
+
+Isolation is per browser profile, not per tab: each bot launches its own Chromium with its own user-data-dir. `mcp/test/browser.mjs` proves it by setting a cookie and localStorage as one bot and reading the same page as another bot, which sees neither.
+
+### The computer, honestly
+
+What is built and free: a shell and a files folder per bot. With bubblewrap installed (Linux) a command runs in its own namespaces: system folders read-only, private `/tmp`, no network unless `computer.network` is true, and only that bot's folder writable. Without bubblewrap it is a plain shell as your user with the bot folder as its working directory. Either way it shares the host kernel. It is not a virtual machine: no desktop, no GUI, no per-bot CPU or memory cap beyond the timeout, and no protection against a determined command.
+
+What a real sandbox per bot costs (checked Dec 23, 2026):
+
+| Option | Free allowance | What it means for bots |
+|---|---|---|
+| [Oracle Cloud Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | 2 AMD micro VMs plus an Ampere A1 allowance of 1,500 OCPU-hours and 9,000 GB-hours a month (Oracle puts that at 2 OCPU / 12 GB for Always Free tenancies) | The only always-free VM route. Card at signup, and "out of host capacity" is common. 12 GB is roughly ten headless browsers |
+| [Google Cloud free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) | 1 e2-micro per month in us-west1, us-central1 or us-east1, 30 GB disk, 1 GB egress; $300 for 90 days on top | 1 GB of RAM, so one or two browser bots. The $300 trial buys a bigger VM for three months |
+| [AWS free tier](https://aws.amazon.com/free/free-tier-faqs/) | Up to $200 of credits over 6 months for new accounts | No long-term free VM any more |
+| [GitHub Codespaces](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) | 120 core-hours and 15 GB a month on a free personal account | A 2-core codespace is 60 hours a month total, and codespaces are dev environments, not a per-bot VM API |
+| [E2B](https://e2b.dev/pricing) | $100 one-time credit, sessions up to 1 hour, 10 concurrent sandboxes, up to 8 vCPU / 8 GiB each | Closest fit for a sandbox per bot. Usage is $0.0504 per vCPU-hour plus $0.0162 per GiB-hour, so a 2 vCPU / 2 GiB bot is about $0.13 an hour; ten bots for an hour a day is about $40 a month after the credit |
+| Modal, Daytona | No standing free tier worth relying on | Same per-second shape, around $0.05 per vCPU-hour |
+
+So: per-bot browsers are free and working here. A per-bot *virtual machine* is not free anywhere. The free middle ground is a shell and a folder per bot on the machine you already run, which is what `bot_shell` gives you, or one free Oracle VM hosting a container per bot if you want a real boundary.
+
+## 5. Safety
 
 - `config.json` holds keys and tokens. It is gitignored; never commit it.
 - The HTTP mode refuses to listen on a non-loopback address unless a bearer token is set.
 - Reads are capped: Gmail and Drive 25 items, transcripts 20 000 characters, code and docs 40 000 characters.
 - Write tools are off unless you turn them on, and each one says in its description that it acts as you.
 
-## 5. Test
+## 6. Test
 
 ```sh
 node mcp/test/smoke.mjs
 ```
 
-It starts a local mock of the provider and connector APIs, runs the server over stdio and HTTP, and checks 24 behaviours: the handshake, the tool list, write gating, chat against OpenAI-compatible, Anthropic and Gemini shapes, Gmail search/read/send, Drive search/export, GitHub, Notion, Slack, `connector_status`, token rejection and SSE replies.
+It starts a local mock of the provider and connector APIs, runs the server over stdio and HTTP, and checks 32 behaviours: the handshake, the tool list, write gating, chat against OpenAI-compatible, Anthropic and Gemini shapes, Gmail search/read/send, Drive search/export, GitHub, Notion, Slack, `connector_status`, the bot folder tools, token rejection and SSE replies.
 
-## Limits
+```sh
+node mcp/test/browser.mjs
+```
+
+That one needs Playwright and a browser, and checks 15 behaviours of the per-bot browser and computer: that two bots cannot see each other's cookie or localStorage, click by text, a screenshot coming back as an image, file writes staying inside the bot folder, a path escape being refused, and the shell running inside the bot folder.
+
+## 7. Limits
 
 - One server per person: the tokens in the config are yours, so do not host it for other people.
 - No OAuth flow inside the MCP server itself; Google uses a refresh token, the others use static tokens. Claude's connector screen will ask for an API key, not a full sign-in.
 - `gmail_read` returns text only; attachments are not downloaded.
 - Slack reads channels the bot was invited to.
 - Nothing here runs on the phone. The app keeps its own keys on the device; this server is a separate copy you configure on a computer or a small server.
+- Each open bot browser is a real Chromium: expect 250-500 MB of RAM each. Browsers close after 10 idle minutes (`MAUSVIA_BROWSER_IDLE_MS`).
+- Screenshots are saved under `mcp/state/bots/<id>/screenshots` as well as returned to the client.
+- `bot_shell` is a host shell, not a VM. Leave it off unless you want that.

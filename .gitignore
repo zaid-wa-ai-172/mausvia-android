@@ -8,3 +8,4 @@ desktop/node_modules/
 desktop/dist/
 desktop/app/
 mcp/config.json
+mcp/state/
