@@ -1,0 +1,24 @@
+# Fly.io config for the MCP server. Needs a card after the starter credit.
+#   fly launch --no-deploy --copy-config --config mcp/deploy/fly.toml
+#   fly secrets set MAUSVIA_MCP_TOKEN=... OPENAI_API_KEY=...
+app = "mausvia-mcp"
+primary_region = "bom"
+
+[build]
+  dockerfile = "mcp/Dockerfile"
+
+[env]
+  MAUSVIA_MCP_HOST = "0.0.0.0"
+  MAUSVIA_MCP_PORT = "8765"
+  MAUSVIA_STATE_DIR = "/data"
+
+[http_service]
+  internal_port = 8765
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

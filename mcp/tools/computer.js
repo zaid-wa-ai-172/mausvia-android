@@ -31,11 +31,22 @@ function shellInfo() {
 async function computerStatus() {
   const cfg = cfgmod.load();
   const info = shellInfo();
+  const runtime = require('../lib/runtime');
+  const rt = runtime.detect();
+  const settings = runtime.computerConfig();
+  const backends = [
+    '',
+    'backends:',
+    `  this computer (shell + files) | ${info.enabled ? 'enabled, no isolation' : 'off (opt in with "shell": true)'}`,
+    `  local VM (container desktop)  | ${settings.enabled ? 'enabled' : 'off (opt in with "computer": {"desktop": true})'} | runtime: ${rt.available ? `${rt.name} ${rt.version}` : 'not found'}`,
+    '  cloud desktop                | not part of this server (paid, hosted)',
+  ];
   const lines = [
     `shell: ${info.enabled ? 'enabled' : 'disabled (set "shell": true in config.json or MAUSVIA_SHELL=1)'}`,
     `sandbox: ${info.bwrap ? 'bubblewrap available (read-only system, private /tmp, only the bot folder writable)' : 'bubblewrap not found, so a shell runs as your user with the bot folder as its working directory'}`,
     `network from the shell: ${info.network ? 'allowed' : 'blocked when bubblewrap is used, otherwise whatever your machine has'}`,
     `state dir: ${bots.STATE}`,
+    ...backends,
   ];
   for (const bot of bots.list(cfg)) {
     const dirs = bots.dirs(bot.id);

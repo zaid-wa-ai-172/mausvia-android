@@ -35,6 +35,7 @@ cp mcp/config.example.json mcp/config.json
 | Browser | `browser.headless`, `browser.channel` (`chrome` to use installed Chrome), `browser.no_sandbox` | `MAUSVIA_BROWSER_CHANNEL`, `MAUSVIA_BROWSER_NO_SANDBOX=1` |
 | Per-bot shell | `computer.shell: true` (or top-level `shell`) | `MAUSVIA_SHELL=1` |
 | Shell network | `computer.network: true` | |
+| Local VM desktop | `computer.desktop.enabled: true` (memory, cpus, max_instances, idle_minutes, max_lifetime_minutes) | `MAUSVIA_DESKTOP=1`, `MAUSVIA_CONTAINER_RUNTIME`, `MAUSVIA_DESKTOP_IMAGE` |
 
 Check what is ready:
 
@@ -69,7 +70,22 @@ Make a personal access token at [github.com/settings/tokens](https://github.com/
 
 Create a Slack app at [api.slack.com/apps](https://api.slack.com/apps), add a bot token with `channels:read`, `groups:read`, `chat:write` and `users:read`, install it to your workspace, and invite the bot to the channels it should read. Put the `xoxb-...` token in `connectors.slack.token`.
 
-## 2. Connect a client
+## 2. Where to run it
+
+ChatGPT and Claude reach an MCP server from their own cloud, so it needs a public HTTPS URL. A phone can host it only for the phone itself. What is actually free today (checked Dec 23, 2026):
+
+| Host | Card at signup | Free allowance | The catch |
+|---|---|---|---|
+| Render free web service (`mcp/deploy/render.yaml`) | their free docs do not ask for one | 750 instance-hours a month, Docker deploy, public HTTPS | sleeps after 15 minutes idle and takes about a minute to wake, ephemeral disk, smallest plan: no room for Chromium |
+| GitHub Codespaces | no payment details needed | 120 core-hours and 15 GB a month, 2 cores / 8 GB, Docker inside | a dev environment: stops on idle, per-session URL, not meant as hosting |
+| Fly.io (`mcp/deploy/fly.toml`) | no card for the $1 starter credit, card for the $5 a month free plan | $5 of usage a month | a card to keep it; otherwise a small always-on machine |
+| Oracle Cloud Always Free | card required, their FAQ explains why | 2 micro VMs plus the Ampere A1 allowance (2 OCPU / 12 GB) | card, "out of host capacity", accounts idle 30 days can be reclaimed. The only free place the whole thing fits |
+| Hugging Face Spaces | — | static Spaces free | Docker Spaces now need PRO, so no |
+| Koyeb, Railway | trial credits | small instances | the credit runs out, then a card |
+
+If you only have a phone: Render for the MCP without the browser tools (models and connectors work there), and see `mcp/deploy/termux.md` for running it in Termux on the phone itself, which only your own app could reach. Per-bot browsers and desktops need the Oracle VM or a paid VPS.
+
+## 3. Connect a client
 
 ### Claude Desktop (local, stdio)
 
@@ -114,7 +130,7 @@ A quick tunnel gives a new hostname each time it restarts, so the connector has 
 
 Custom MCP servers in ChatGPT need a **Business, Enterprise or Edu** workspace, on the web. Free, Plus and Pro accounts cannot add one. If you have a workspace: **Plugins, plus button, Add custom MCP server**, then the public HTTPS URL (or a Secure MCP Tunnel), authentication **bearer token** with the same `http.token`, acknowledge the warning, and create.
 
-## 3. Tools
+## 4. Tools
 
 | Group | Tools |
 |---|---|
@@ -126,12 +142,13 @@ Custom MCP servers in ChatGPT need a **Business, Enterprise or Edu** workspace, 
 | Slack | `slack_list_channels`, `slack_read_history` (+ `slack_post_message`) |
 | Bots | `bot_list`, `bot_create`, `browser_open`, `browser_read`, `browser_click`, `browser_type`, `browser_press`, `browser_screenshot`, `browser_close`, `browser_status` |
 | Per-bot computer | `computer_status`, `bot_list_files`, `bot_read_file`, `bot_write_file` (+ `bot_shell`) |
+| Local VM desktop | `desktop_status`, and when enabled `desktop_start`, `desktop_stop`, `desktop_screenshot`, `desktop_exec`, `desktop_open_url`, `desktop_read_page` |
 
 Tools in brackets only exist when `writes` is on. With writes off the server is read-only: it cannot send mail, post, create issues or edit Notion.
 
 `chat` takes `provider`, `model`, `prompt` or `messages`, and optional `system`, `temperature`, `max_tokens`, `effort`. Provider ids come from `list_providers` and match the app's API page: `openai`, `anthropic`, `gemini`, `groq`, `openrouter`, `xai`, `deepseek`, `mistral`, `cerebras`, `together`, `fireworks`, `deepinfra`, `nvidia`, `cohere`, `sambanova`, `huggingface`, `vercel`, `moonshot`, `zai`, `minimax`, `qwen`, `baseten`, `novita`, `siliconflow`, `ai21`, `cloudflare`, `ollama`.
 
-## 4. Bots with their own browser and computer
+## 5. Bots with their own browser and computer
 
 Every bot gets two private things, and nothing is shared between bots:
 
@@ -146,31 +163,76 @@ That install is the only optional dependency; without it the browser tools are n
 
 Isolation is per browser profile, not per tab: each bot launches its own Chromium with its own user-data-dir. `mcp/test/browser.mjs` proves it by setting a cookie and localStorage as one bot and reading the same page as another bot, which sees neither.
 
-### The computer, honestly
+### Computer backends
 
-What is built and free: a shell and a files folder per bot. With bubblewrap installed (Linux) a command runs in its own namespaces: system folders read-only, private `/tmp`, no network unless `computer.network` is true, and only that bot's folder writable. Without bubblewrap it is a plain shell as your user with the bot folder as its working directory. Either way it shares the host kernel. It is not a virtual machine: no desktop, no GUI, no per-bot CPU or memory cap beyond the timeout, and no protection against a determined command.
+Same four placements OpenMausBot documents, with what this server actually has:
 
-What a real sandbox per bot costs (checked Dec 23, 2026):
+| Backend | Isolation | Best for | In this server |
+|---|---|---|---|
+| This computer | None | Working with local apps and files you explicitly approve | Built. Opt in with `"shell": true`. It is a shell and a files folder on the host, as your user |
+| Local VM | Containerised desktop | Repeatable browser and desktop work on your own machine | Built. Opt in with `"computer": { "desktop": true }`. Needs Docker or Podman. Free |
+| Cloud desktop | Hosted remote desktop | Always-available isolated Linux work | Not built. Hosted desktops are paid; the numbers are below |
+| Self-hosted VPS | Hardened container over SSH | Using infrastructure you own | Not a separate backend: run this server on the VPS and the local VM row applies there |
 
-| Option | Free allowance | What it means for bots |
+The split is simple: every backend that runs on a machine you already own is free. Only the hosted cloud desktop costs money.
+
+### Local VM: a desktop per bot
+
+One container per bot, from the image in `mcp/desktop/`:
+
+```sh
+docker build -t mausvia-desktop:latest mcp/desktop    # or: podman build ...
+```
+
+The container runs Xvfb, a window manager, x11vnc and one Chromium. Each bot gets:
+
+- its own container `mausvia-bot-<id>`, its own named volume for `/home/bot` (files, browser profile, cookies), and its own bind mount of `mcp/state/bots/<id>/files` at `/work`
+- a virtual screen you can take over over VNC, and Chromium's DevTools port for driving the page
+- a hard cap: `--memory` (default 4 GB, no swap beyond it), `--cpus` (2), `--pids-limit` (512), `--security-opt no-new-privileges`, plus a cap on how many desktops may run at once (default 2)
+
+Tools, listed only when the backend is enabled: `desktop_start`, `desktop_stop`, `desktop_status`, `desktop_screenshot` (returns the screen as an image), `desktop_exec` (a shell inside the container, not on your host), `desktop_open_url` (opens a URL in the container's browser), `desktop_read_page` (reads it as text; needs Playwright).
+
+Lifecycle: start on demand, stop after 15 idle minutes, and a hard 120 minute lifetime cap. Both are configurable (`idle_minutes`, `max_lifetime_minutes`). Files and the browser profile survive a stop; `desktop_stop` only stops the container.
+
+Podman is checked before Docker, which is what you want on Windows. If neither is reachable, the tools refuse with the install message instead of failing obscurely, and if the image is missing they print the exact build command.
+
+```json
+{
+  "computer": {
+    "desktop": {
+      "enabled": true,
+      "runtime": "docker",
+      "image": "mausvia-desktop:latest",
+      "memory_gb": 4,
+      "cpus": 2,
+      "max_instances": 2,
+      "idle_minutes": 15,
+      "max_lifetime_minutes": 120
+    }
+  }
+}
+```
+
+### What a hosted cloud desktop costs
+
+If you want a desktop that is always up and not on your machine, that is the one paid row. Checked Dec 23, 2026:
+
+| Option | Free allowance | What it means |
 |---|---|---|
-| [Oracle Cloud Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | 2 AMD micro VMs plus an Ampere A1 allowance of 1,500 OCPU-hours and 9,000 GB-hours a month (Oracle puts that at 2 OCPU / 12 GB for Always Free tenancies) | The only always-free VM route. Card at signup, and "out of host capacity" is common. 12 GB is roughly ten headless browsers |
-| [Google Cloud free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) | 1 e2-micro per month in us-west1, us-central1 or us-east1, 30 GB disk, 1 GB egress; $300 for 90 days on top | 1 GB of RAM, so one or two browser bots. The $300 trial buys a bigger VM for three months |
-| [AWS free tier](https://aws.amazon.com/free/free-tier-faqs/) | Up to $200 of credits over 6 months for new accounts | No long-term free VM any more |
-| [GitHub Codespaces](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) | 120 core-hours and 15 GB a month on a free personal account | A 2-core codespace is 60 hours a month total, and codespaces are dev environments, not a per-bot VM API |
-| [E2B](https://e2b.dev/pricing) | $100 one-time credit, sessions up to 1 hour, 10 concurrent sandboxes, up to 8 vCPU / 8 GiB each | Closest fit for a sandbox per bot. Usage is $0.0504 per vCPU-hour plus $0.0162 per GiB-hour, so a 2 vCPU / 2 GiB bot is about $0.13 an hour; ten bots for an hour a day is about $40 a month after the credit |
-| Modal, Daytona | No standing free tier worth relying on | Same per-second shape, around $0.05 per vCPU-hour |
+| [Oracle Cloud Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | 2 AMD micro VMs plus an Ampere A1 allowance of 1,500 OCPU-hours and 9,000 GB-hours a month (Oracle puts that at 2 OCPU / 12 GB for Always Free tenancies) | The only always-free hosted VM. Card at signup, and "out of host capacity" is common. 12 GB is roughly ten headless browsers |
+| [Google Cloud free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) | 1 e2-micro per month in us-west1, us-central1 or us-east1, 30 GB disk, 1 GB egress; $300 for 90 days on top | 1 GB of RAM, so one or two desktops. The $300 trial buys a bigger VM for three months |
+| [AWS free tier](https://aws.amazon.com/free/free-tier-faqs/) | Up to $200 of credits over 6 months for new accounts | No long-term free VM |
+| [GitHub Codespaces](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) | 120 core-hours and 15 GB a month on a free personal account | A 2-core codespace is 60 hours a month total; dev environments, not a desktop API |
+| [E2B](https://e2b.dev/pricing) | $100 one-time credit, sessions up to 1 hour, 10 concurrent sandboxes, up to 8 vCPU / 8 GiB each | Closest fit for a sandbox per bot. $0.0504 per vCPU-hour plus $0.0162 per GiB-hour, so a 2 vCPU / 2 GiB bot is about $0.13 an hour; ten bots an hour a day is about $40 a month once the credit is gone |
 
-So: per-bot browsers are free and working here. A per-bot *virtual machine* is not free anywhere. The free middle ground is a shell and a folder per bot on the machine you already run, which is what `bot_shell` gives you, or one free Oracle VM hosting a container per bot if you want a real boundary.
-
-## 5. Safety
+## 6. Safety
 
 - `config.json` holds keys and tokens. It is gitignored; never commit it.
 - The HTTP mode refuses to listen on a non-loopback address unless a bearer token is set.
 - Reads are capped: Gmail and Drive 25 items, transcripts 20 000 characters, code and docs 40 000 characters.
 - Write tools are off unless you turn them on, and each one says in its description that it acts as you.
 
-## 6. Test
+## 7. Test
 
 ```sh
 node mcp/test/smoke.mjs
@@ -182,9 +244,19 @@ It starts a local mock of the provider and connector APIs, runs the server over 
 node mcp/test/browser.mjs
 ```
 
+```sh
+node mcp/test/desktop.mjs
+```
+
+That one does not need Docker: a fake `docker` on the PATH records every call and keeps container state, so it checks 12 behaviours of the desktop backend: the caps passed to `docker run`, the VNC and DevTools ports, a screenshot coming back as an image, exec reaching the container, the instance cap, an explicit stop, the idle stop, the "image is not built" message, the "no runtime found" refusal, and the backend staying off unless enabled. It does not build or boot the image; that needs a real Docker or Podman.
+
+```sh
+node mcp/test/browser.mjs
+```
+
 That one needs Playwright and a browser, and checks 15 behaviours of the per-bot browser and computer: that two bots cannot see each other's cookie or localStorage, click by text, a screenshot coming back as an image, file writes staying inside the bot folder, a path escape being refused, and the shell running inside the bot folder.
 
-## 7. Limits
+## 8. Limits
 
 - One server per person: the tokens in the config are yours, so do not host it for other people.
 - No OAuth flow inside the MCP server itself; Google uses a refresh token, the others use static tokens. Claude's connector screen will ask for an API key, not a full sign-in.
@@ -194,3 +266,6 @@ That one needs Playwright and a browser, and checks 15 behaviours of the per-bot
 - Each open bot browser is a real Chromium: expect 250-500 MB of RAM each. Browsers close after 10 idle minutes (`MAUSVIA_BROWSER_IDLE_MS`).
 - Screenshots are saved under `mcp/state/bots/<id>/screenshots` as well as returned to the client.
 - `bot_shell` is a host shell, not a VM. Leave it off unless you want that.
+- The desktop image is ~700 MB and each running desktop takes its own memory (4 GB by default). Two at a time is the default cap for a reason.
+- The desktop image has not been built or booted by me: this machine has no Docker or Podman. The backend's own logic is tested against a fake runtime, the image itself is not.
+- On a phone, none of the browser or desktop backends is realistic: Android kills a headless Chromium under memory pressure. Use the model and connector tools there.

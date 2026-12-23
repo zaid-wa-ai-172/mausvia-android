@@ -8,10 +8,11 @@ const githubTools = require('../tools/github');
 const slackTools = require('../tools/slack');
 const browserTools = require('../tools/browser');
 const computerTools = require('../tools/computer');
+const desktopTools = require('../tools/desktop');
 const browser = require('./browser');
 
 const NAME = 'mausvia-mcp';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const DEFAULT_PROTOCOL = '2025-06-18';
 
@@ -20,6 +21,7 @@ const INSTRUCTIONS = [
   'Models: list_providers shows which providers have keys, list_models shows the model ids for one provider, chat sends a prompt to any of them (including OpenAI and Anthropic models) with your own keys.',
   'Connectors: Gmail, Google Drive, Notion, GitHub and Slack tools. connector_status says what is set up and what is missing.',
   'Write tools (send email, post to Slack, create issues or Notion pages) only exist when the server config allows writes.',
+  'Computers: computer_status lists the backends. "This computer" is the opt-in shell and files folder on the host (no isolation). The local VM is a per-bot container desktop (Docker or Podman) with its own filesystem, its own browser and a VNC screen; desktop_start, desktop_stop, desktop_screenshot, desktop_exec, desktop_open_url and desktop_read_page drive it. Cloud desktops are not part of this server.',
   'Bots: every bot has its own browser (its own cookies and logins, never shared) and its own scratch folder. bot_list shows them; browser_open, browser_read, browser_click, browser_type and browser_screenshot drive a bot\'s browser; bot_write_file and bot_list_files work in its folder. bot_shell only exists when the server config enables it, and it is a shell on the host, not a virtual machine.',
 ].join(' ');
 
@@ -119,6 +121,7 @@ function buildTools() {
   groups.push(browserTools.TOOLS.filter((t) => browserReady || alwaysOn.has(t.name)));
   groups.push(computerTools.TOOLS);
   if (cfgmod.shellAllowed(cfg)) groups.push([computerTools.SHELL_TOOL]);
+  groups.push(desktopTools.desktopEnabled() ? desktopTools.TOOLS : desktopTools.TOOLS.filter((t) => t.name === 'desktop_status'));
   const all = groups.flat();
   const seen = new Set();
   for (const tool of all) {

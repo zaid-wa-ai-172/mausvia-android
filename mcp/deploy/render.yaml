@@ -1,0 +1,35 @@
+# Render blueprint for the MCP server (free plan).
+# Dashboard: New > Blueprint, point it at this repository, then set the secrets.
+services:
+  - type: web
+    name: mausvia-mcp
+    runtime: docker
+    dockerfilePath: ./mcp/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MAUSVIA_MCP_TOKEN
+        generateValue: true
+      - key: MAUSVIA_WRITES
+        value: "0"
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: NOTION_TOKEN
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: SLACK_BOT_TOKEN
+        sync: false
