@@ -35,7 +35,7 @@ cp mcp/config.example.json mcp/config.json
 | Browser | `browser.headless`, `browser.channel` (`chrome` to use installed Chrome), `browser.no_sandbox` | `MAUSVIA_BROWSER_CHANNEL`, `MAUSVIA_BROWSER_NO_SANDBOX=1` |
 | Per-bot shell | `computer.shell: true` (or top-level `shell`) | `MAUSVIA_SHELL=1` |
 | Shell network | `computer.network: true` | |
-| Local-only tools | `MAUSVIA_LOCAL=0` hides bot, file, shell and desktop tools (use it on a hosted deployment) | |
+| Local-only tools | `local: true` (or `MAUSVIA_LOCAL=1`) turns on bot, file, shell and desktop tools. Off by default, so a hosted deployment never exposes them | `MAUSVIA_LOCAL=1` |
 | Google OAuth client | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | same names |
 | Public URL for OAuth | `MAUSVIA_PUBLIC_URL` | same name |
 | Local VM desktop | `computer.desktop.enabled: true` (memory, cpus, max_instances, idle_minutes, max_lifetime_minutes) | `MAUSVIA_DESKTOP=1`, `MAUSVIA_CONTAINER_RUNTIME`, `MAUSVIA_DESKTOP_IMAGE` |
@@ -237,11 +237,11 @@ The same server serves two jobs, and they should not be the same deployment:
 | | Hosted (Render, a VPS) | Local (a computer you own) |
 |---|---|---|
 | Models, Gmail, Drive, Notion, GitHub, Slack | yes | yes |
-| `bot_create`, `bot_list_files`, `bot_read_file`, `bot_write_file`, `bot_shell` | no: `MAUSVIA_LOCAL=0` removes them | yes, behind their own switches |
+| `bot_create`, `bot_list_files`, `bot_read_file`, `bot_write_file`, `bot_shell` | never listed (local tools are off unless `local: true`) | yes, behind `local: true` and their own switches |
 | Per-bot browsers and container desktops | no | yes |
 | Where the token lives | the app (Keystore) or the client | the client |
 
-With `MAUSVIA_LOCAL=0` the hosted list is exactly the model tools plus the connectors: 18 tools. Nothing on the server can read or write files on the host, because there is no file tool to call.
+By default the list is exactly the model tools plus the connectors: 18 tools. Local tools need `local: true` in the config or `MAUSVIA_LOCAL=1`. Nothing on the server can read or write files on the host, because there is no file tool to call.
 
 ## 7. Safety
 

@@ -126,7 +126,7 @@ function buildTools() {
   if (cfgmod.writesAllowed(cfg)) {
     groups.push(googleTools.write, notionTools.write, githubTools.write, slackTools.write);
   }
-  const localTools = String(process.env.MAUSVIA_LOCAL || '1') !== '0';
+  const localTools = String(process.env.MAUSVIA_LOCAL || '0') === '1' || cfgmod.localToolsEnabled(cfg);
   if (!localTools) return allWithModelsAndConnectors(groups, cfg);
   const browserReady = browser.available();
   const alwaysOn = new Set(['bot_list', 'bot_create', 'browser_status']);

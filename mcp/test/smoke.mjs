@@ -77,6 +77,7 @@ function listen(server) {
 function makeConfig(port, writes) {
   return {
     writes,
+    local: true,
     defaults: { provider: 'openai', model: 'mock-gpt' },
     providers: {
       openai: { key: 'test-openai', base: `http://127.0.0.1:${port}/v1` },

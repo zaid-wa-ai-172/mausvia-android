@@ -74,6 +74,12 @@ function shellAllowed(cfg) {
   return cfg.shell === true || computer.shell === true;
 }
 
+function localToolsEnabled(cfg) {
+  if (cfg.local === true) return true;
+  const computer = section(cfg, 'computer');
+  return computer.local === true;
+}
+
 function writesAllowed(cfg) {
   if (process.env.MAUSVIA_WRITES === '1') return true;
   return cfg.writes === true;
@@ -91,4 +97,5 @@ module.exports = {
   defaults,
   writesAllowed,
   shellAllowed,
+  localToolsEnabled,
 };

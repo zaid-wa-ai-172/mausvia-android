@@ -74,5 +74,6 @@
       "idle_minutes": 15,
       "max_lifetime_minutes": 120
     }
-  }
+  },
+  "local": false
 }

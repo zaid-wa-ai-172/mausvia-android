@@ -51,6 +51,7 @@ const configPath = path.join(tmp, 'config.json');
 fs.writeFileSync(
   configPath,
   JSON.stringify({
+    local: true,
     bots: [{ id: 'alpha', name: 'Alpha' }],
     browser: { headless: true, channel: process.env.MAUSVIA_BROWSER_CHANNEL || '', no_sandbox: process.env.MAUSVIA_BROWSER_NO_SANDBOX === '1' },
     shell: true,

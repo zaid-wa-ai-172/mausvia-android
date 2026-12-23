@@ -30,6 +30,7 @@ const configPath = path.join(tmp, 'config.json');
 fs.writeFileSync(
   configPath,
   JSON.stringify({
+    local: true,
     bots: [{ id: 'alpha' }, { id: 'beta' }, { id: 'gamma' }],
     computer: { desktop: { enabled: true, max_instances: 2, memory_gb: 4, cpus: 2, pids_limit: 512, idle_minutes: 15 } },
   })
@@ -204,7 +205,7 @@ noRuntime.close();
 
 // backend off by default
 const offConfig = path.join(tmp, 'off.json');
-fs.writeFileSync(offConfig, JSON.stringify({ bots: [{ id: 'alpha' }] }));
+fs.writeFileSync(offConfig, JSON.stringify({ local: true, bots: [{ id: 'alpha' }] }));
 const off = session({ MAUSVIA_CONFIG: offConfig });
 await off.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'desktop-test', version: '1' } });
 const offTools = (await off.request('tools/list', {})).result.tools.map((t) => t.name);
