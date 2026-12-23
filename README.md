@@ -146,3 +146,19 @@ Run from source: `cd desktop && npm install && npm start`.
 - Teams: several agents (any providers) work on one task. A lead splits it, members run one after another, the lead merges the answer. Cost notice before each run.
 - Friend mode: check-ins about your open tasks every 1-6 hours, quiet hours, daily cap, quiet after you chat. Tasks page plus track_task/complete_task tools.
 - Check-ins now work with any chat provider, not just Groq and Gemini.
+
+## Signing key (read this before building a release)
+Release APKs are signed with a keystore that is **not** in this repo. The current key (v7.3 onward) is backed up in the owner's Instinct vault:
+
+- Vault entry: `Maus Bot signing keystore v7.3 (JKS base64)`
+- `username` field = the keystore password
+- `password` field = base64 of the `.jks` file
+
+Restore it and build:
+
+```
+base64 -d jks.b64 > maus.jks
+KS=maus.jks KS_PASS='<username field>' KS_ALIAS=maus VC=<next version code> VN=<version> ./build.sh
+```
+
+The v7.2-and-earlier key was lost (the `.jks` file was gone; only its password survived in the vault), which is why v7.3 was rebuilt under a new key and could not install over v7.2. Every new signing key must be stored this way before its first release.
