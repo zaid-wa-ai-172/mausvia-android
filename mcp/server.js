@@ -66,6 +66,15 @@ function startHttp() {
   }
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    // Browser clients (the app's dev mode, an inspector) need CORS; the bearer
+    // token is what actually protects the endpoint.
+    res.setHeader('access-control-allow-origin', '*');
+    res.setHeader('access-control-allow-headers', 'authorization, content-type, accept, mcp-protocol-version');
+    res.setHeader('access-control-allow-methods', 'POST, GET, DELETE, OPTIONS');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204).end();
+      return;
+    }
     if (url.pathname === '/healthz') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, name: NAME, version: VERSION, tools: buildTools().length }));

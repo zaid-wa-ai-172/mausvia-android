@@ -14,6 +14,7 @@ It is a native WebView shell (about 550 KB APK) around a single-file web app. It
 - **Voice**: Android speech-to-text input and text-to-speech replies with a voice picker
 - **Image generation**: free Pollinations by default, optional Gemini image models (paid-only on Google's side)
 - **Plugins**: web search, calculator, units and currency, YouTube, calendar, open apps, date and time, memory. The model calls them as tools
+- **MCP connector** (v7.3): Settings > MCP server. Paste an MCP server URL and bearer token, Connect, and the bot can call that server's tools in a chat (models, Gmail, Drive, Notion, GitHub, Slack). Read tools are on; write tools stay hidden until you allow them. The token is kept in the Android Keystore, not in plain preferences. The server side is in [mcp/](mcp/README.md)
 - **Share in and out**: Maus Bot appears in Android's share sheet (text and links fill the message box, images attach). Tap the dots under a message to copy, share or read it aloud; generated images have a Share button
 - **Open apps**: a tool and a picker to launch installed apps by name
 - **YouTube (read only, API key)**: search videos and channels, channel stats and latest uploads, video stats
@@ -113,6 +114,12 @@ MIT. See [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md).
 ## v6.2
 
 - Gemini models updated: gemini-3.8-flash, gemini-3.5-flash-lite, gemini-4-hydrogen (all free-tier). Saved bots on old gemini-1.x/2.x names are moved over automatically.
+
+## v7.3
+
+MCP connector inside the app: Settings > MCP server takes a server URL and a bearer token, shows connected or the exact error, lists the server's tools and what is ready on it (which model providers have keys, which connectors are set up). In a chat the bot calls those tools like its own plugins. Writes stay behind a toggle. The token is stored with an AES key in the Android Keystore; only ciphertext reaches SharedPreferences.
+
+Tested outside a phone: `node test/mcp-client.mjs` runs the app's own MCP client against a live server and checks the handshake, the tool list, a tool call round trip, the write filter and the status parsing.
 
 ## Desktop (Windows, Mac, Linux)
 

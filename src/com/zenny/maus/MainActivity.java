@@ -548,6 +548,8 @@ public class MainActivity extends Activity {
         return true;
       } catch (Exception x) { return false; }
     }
+    @JavascriptInterface public void secretSet(String name, String value) { SecretStore.set(MainActivity.this, name, value); }
+    @JavascriptInterface public String secretGet(String name) { return SecretStore.get(MainActivity.this, name); }
     @JavascriptInterface public void secure(final boolean on) {
       runOnUiThread(() -> { if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); });
     }

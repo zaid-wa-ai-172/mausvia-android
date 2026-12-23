@@ -285,7 +285,7 @@ function defaults(){
   return {keys:{groq:"",gemini:""},bots:[b1,b2],threads:{},active:{bot:b1.id,thread:null}};
 }
 let S;try{S=JSON.parse(localStorage.getItem(KEY))||defaults()}catch(e){S=defaults()}
-const VERSION="7.2";
+const VERSION="7.3";
 S.keys=S.keys||{groq:"",gemini:""};S.threads=S.threads||{};
 S.set=Object.assign({theme:"system",font:"default",haptic:true,defTab:"last",markdown:true,awake:true,showModel:true,speak:false,vibDone:true,secure:false,name:""},S.set||{});
 S.svc=S.svc||{};S.svc.on=Object.assign({groq:true,gemini:true,youtube:true,calendar:true},S.svc.on||{});S.svc.keys=S.svc.keys||{youtube:"",calendar:""};S.svc.custom=S.svc.custom||[];
@@ -609,6 +609,7 @@ function openSettings(){
       row({i:"sliders",t:"Capabilities",on:openCaps}),
       togRow({i:"spark",t:"Animated avatars",s:"Float, blink and look around"},S.set,"anim",v=>document.body.classList.toggle("noanim",!v)),
       row({i:"grid",t:"Connectors",on:openConnectors}),
+      row({i:"plug",t:"MCP server",s:mcpSubtitle(),on:openMcp}),
       row({i:"wave",t:"Voice",s:S.set.speak?"Reads replies aloud":"Dictation and read aloud",on:openVoice}),
       row({i:"tab",t:"Default tab",s:S.set.defTab==="new"?"New chat":"Last chat",on:openDefTab}),
       togRow({i:"vib",t:"Haptic feedback"},S.set,"haptic")]));
@@ -1526,4 +1527,5 @@ setTimeout(()=>window.__resume(),300);
 window.addEventListener("resize",()=>toBottom());
 </script>
 <script src="v7.js"></script>
+<script src="mcp.js"></script>
 </body></html>
