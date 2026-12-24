@@ -148,17 +148,17 @@ Run from source: `cd desktop && npm install && npm start`.
 - Check-ins now work with any chat provider, not just Groq and Gemini.
 
 ## Signing key (read this before building a release)
-Release APKs are signed with a keystore that is **not** in this repo. The current key (v7.3 onward) is backed up in the owner's Instinct vault:
+Release APKs are signed with a keystore that is **not** in this repo. The current key (v7.3 onward) is backed up in the owner's Instinct vault as two entries, so nothing secret sits in a username field:
 
-- Vault entry: `Maus Bot signing keystore v7.3 (JKS base64)`
-- `username` field = the keystore password
-- `password` field = base64 of the `.jks` file
+- `Maus Bot keystore v7.3 password` - the `password` field holds the keystore password.
+- `Maus Bot keystore v7.3 key material` - the `password` field holds base64 of the `.jks` file.
 
-Restore it and build:
+Restore and build:
 
 ```
+# write the key-material field to jks.b64, then:
 base64 -d jks.b64 > maus.jks
-KS=maus.jks KS_PASS='<username field>' KS_ALIAS=maus VC=<next version code> VN=<version> ./build.sh
+KS=maus.jks KS_PASS='<password field of the password entry>' KS_ALIAS=maus VC=<next version code> VN=<version> ./build.sh
 ```
 
-The v7.2-and-earlier key was lost (the `.jks` file was gone; only its password survived in the vault), which is why v7.3 was rebuilt under a new key and could not install over v7.2. Every new signing key must be stored this way before its first release.
+The v7.2-and-earlier key was lost (the `.jks` file was gone; only its password survived in the vault), which is why v7.3 was rebuilt under a new key and could not install over v7.2. Every new signing key is stored this way before its first release.
